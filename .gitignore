@@ -1,0 +1,46 @@
+# Build outputs
+**/build/
+*.bin
+*.elf
+*.map
+*.o
+*.a
+
+# ESP-IDF generated files
+sdkconfig.old
+**/sdkconfig.old
+**/managed_components/
+**/.espressif/
+**/components/.idf/
+dependencies.lock.tmp
+
+# Local IDE/editor files
+**/.vscode/
+**/.idea/
+**/.clinerules
+*.code-workspace
+*.suo
+*.user
+*.workspace
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+
+# Python caches and virtual environments
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

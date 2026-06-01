@@ -27,8 +27,8 @@ static void esp_now_recv_cb(const esp_now_recv_info_t *esp_now_info, const uint8
                  sensor_data->temperature, sensor_data->humidity, sensor_data->co2, sensor_data->pir);
                  
         if (sensor_data_queue) {
-            // Send data to UI queue, do not block since this is a callback
-            xQueueSendFromISR(sensor_data_queue, sensor_data, NULL);
+            // Send data to UI queue
+            xQueueSend(sensor_data_queue, sensor_data, 0);
         }
     } else {
         ESP_LOGW(TAG, "Receive data length mismatch! Expected %d, got %d", sizeof(sensor_data_t), data_len);

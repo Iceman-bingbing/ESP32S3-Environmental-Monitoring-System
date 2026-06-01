@@ -68,18 +68,18 @@ esp_err_t tft_lcd_init(void)
     esp_lcd_panel_io_spi_config_t io_config = {
         .dc_gpio_num = LCD_PIN_DC,
         .cs_gpio_num = LCD_PIN_CS,
-        .pclk_hz = 20 * 1000 * 1000, // Reduced to 20MHz for stability
+        .pclk_hz = 60 * 1000 * 1000, // 60MHz for high framerate
         .lcd_cmd_bits = 8,
         .lcd_param_bits = 8,
         .spi_mode = 0,
-        .trans_queue_depth = 10,
+        .trans_queue_depth = 20,
     };
     ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)LCD_HOST, &io_config, &io_handle));
 
     ESP_LOGI(TAG, "Install ST7796 panel driver");
     esp_lcd_panel_dev_config_t panel_config = {
         .reset_gpio_num = LCD_PIN_RST,
-        .rgb_endian = LCD_RGB_ENDIAN_BGR, // Most ST7796 IPS screens use BGR
+        .rgb_endian = LCD_RGB_ENDIAN_BGR,
         .bits_per_pixel = 16,
     };
     ESP_ERROR_CHECK(esp_lcd_new_panel_st7796(io_handle, &panel_config, &panel_handle));
@@ -87,14 +87,9 @@ esp_err_t tft_lcd_init(void)
     ESP_ERROR_CHECK(esp_lcd_panel_reset(panel_handle));
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel_handle));
     
-    // Invert color is required for IPS panels like ST7796 to fix Yellow/Blue inversion
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel_handle, true));
 
-    // Fix potential screen offset
     esp_lcd_panel_set_gap(panel_handle, 0, 0); 
-    
-    // Set LCD to its native portrait mode (320x480)
-    ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel_handle, false));
 
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel_handle, true));
 
@@ -141,8 +136,10 @@ esp_err_t tft_lcd_init(void)
     }
 
     // 4. Initialize LVGL Port
-    ESP_LOGI(TAG, "Initialize LVGL port");
-    const lvgl_port_cfg_t lvgl_cfg = ESP_LVGL_PORT_INIT_CONFIG();
+    ESP_LOGI(TAG, "Initialize LVGL port on Core 1");
+    lvgl_port_cfg_t lvgl_cfg = ESP_LVGL_PORT_INIT_CONFIG();
+    lvgl_cfg.task_affinity = 1;      // Force LVGL rendering task to Core 1 for max cache efficiency
+    lvgl_cfg.task_priority = 6;      // Very high priority for rendering
     ESP_ERROR_CHECK(lvgl_port_init(&lvgl_cfg));
 
     // 5. Add LCD screen to LVGL
@@ -150,7 +147,7 @@ esp_err_t tft_lcd_init(void)
     const lvgl_port_display_cfg_t disp_cfg = {
         .io_handle = io_handle,
         .panel_handle = panel_handle,
-        .buffer_size = LCD_H_RES * 50, // 320 * 50
+        .buffer_size = LCD_H_RES * 120, // Maximized SRAM DMA buffer (120 lines ~ 76KB * 2)
         .double_buffer = true,
         .hres = LCD_H_RES,
         .vres = LCD_V_RES,

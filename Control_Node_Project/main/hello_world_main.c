@@ -43,7 +43,7 @@ static portMUX_TYPE data_mutex = portMUX_INITIALIZER_UNLOCKED;
 
 // Thresholds and hysteresis bands used by the audio assistant.
 #define CO2_WARN_ENTER 1200
-#define CO2_WARN_CLEAR 1100
+#define CO2_NORMAL_CLEAR 1200
 #define CO2_ALERT_ENTER 1800
 #define CO2_ALERT_CLEAR 1700
 
@@ -62,6 +62,7 @@ typedef enum {
     CO2_STATE_NORMAL = 0,
     CO2_STATE_WARN,
     CO2_STATE_ALERT,
+    CO2_STATE_RECOVERING,
 } co2_audio_state_t;
 
 typedef enum {
@@ -129,20 +130,26 @@ static co2_audio_state_t next_co2_state(co2_audio_state_t current_state, int co2
         if (co2 >= CO2_ALERT_CLEAR) {
             return CO2_STATE_ALERT;
         }
-        return co2 >= CO2_WARN_CLEAR ? CO2_STATE_WARN : CO2_STATE_NORMAL;
+        return co2 > CO2_NORMAL_CLEAR ? CO2_STATE_RECOVERING : CO2_STATE_NORMAL;
+
+    case CO2_STATE_RECOVERING:
+        if (co2 >= CO2_ALERT_ENTER) {
+            return CO2_STATE_ALERT;
+        }
+        return co2 <= CO2_NORMAL_CLEAR ? CO2_STATE_NORMAL : CO2_STATE_RECOVERING;
 
     case CO2_STATE_WARN:
         if (co2 >= CO2_ALERT_ENTER) {
             return CO2_STATE_ALERT;
         }
-        return co2 <= CO2_WARN_CLEAR ? CO2_STATE_NORMAL : CO2_STATE_WARN;
+        return co2 <= CO2_NORMAL_CLEAR ? CO2_STATE_NORMAL : CO2_STATE_WARN;
 
     case CO2_STATE_NORMAL:
     default:
         if (co2 >= CO2_ALERT_ENTER) {
             return CO2_STATE_ALERT;
         }
-        return co2 >= CO2_WARN_ENTER ? CO2_STATE_WARN : CO2_STATE_NORMAL;
+        return co2 > CO2_WARN_ENTER ? CO2_STATE_WARN : CO2_STATE_NORMAL;
     }
 }
 
@@ -200,6 +207,8 @@ static uint16_t update_co2_audio_state(audio_state_t *state, int co2, uint32_t c
         return TRACK_CO2_ALERT;
     case CO2_STATE_WARN:
         return TRACK_CO2_WARN;
+    case CO2_STATE_RECOVERING:
+        return 0;
     case CO2_STATE_NORMAL:
     default:
         return TRACK_AIR_NORMAL;
